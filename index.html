@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Утренний синоптик°</title>
+  <script src="https://telegram.org"></script>
+  <script src="https://jsdelivr.net"></script>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <script src="https://unpkg.com"></script>
+  <style>
+    :root {
+      --bg-grad: linear-gradient(160deg, #1e3c72 0%, #2a5298 100%);
+      --card-bg: rgba(255, 255, 255, 0.14);
+      --card-border: rgba(255, 255, 255, 0.22);
+      --text-main: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.75);
+      --accent: #4facfe;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      background: var(--bg-grad);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 16px 16px 84px;
+      transition: background 0.6s ease;
+    }
+    .search-bar {
+      display: flex; gap: 8px; margin-bottom: 16px;
+    }
+    .search-bar input {
+      flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-border);
+      background: var(--card-bg); color: #fff; font-size: 15px; outline: none; backdrop-filter: blur(10px);
+    }
+    .search-bar input::placeholder { color: var(--text-muted); }
+    .search-bar button {
+      padding: 0 16px; border-radius: 14px; border: none; background: #fff; color: #1e3c72;
+      font-weight: 600; font-size: 15px; cursor: pointer;
+    }
+    .card {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 20px; padding: 16px; margin-bottom: 14px; backdrop-filter: blur(12px);
+    }
+    .hero { text-align: center; padding: 10px 0 6px; }
+    .city-title { font-size: 24px; font-weight: 700; }
+    .temp-big { font-size: 64px; font-weight: 300; line-height: 1.05; margin: 6px 0; }
+    .desc-text { font-size: 16px; color: var(--text-muted); text-transform: capitalize; }
+    .metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; text-align: center;
+    }
+    .metric-box { background: rgba(0,0,0,0.15); padding: 10px 6px; border-radius: 14px; }
+    .metric-val { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .metric-lbl { font-size: 11px; color: var(--text-muted); }
+
+    /* Вкладки */
+    .tabs {
+      position: fixed; bottom: 12px; left: 16px; right: 16px;
+      display: flex; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(16px);
+      border-radius: 18px; padding: 6px; border: 1px solid rgba(255,255,255,0.15); z-index: 1000;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px 4px; border: none; background: transparent; color: var(--text-muted);
+      font-size: 13px; font-weight: 600; border-radius: 13px; cursor: pointer; transition: 0.2s;
+    }
+    .tab-btn.active { background: #fff; color: #0f172a; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Гардероб */
+    .wardrobe-visual {
+      display: flex; align-items: center; gap: 16px; margin-bottom: 14px;
+    }
+    .avatar-box {
+      width: 96px; height: 110px; border-radius: 18px; background: rgba(255,255,255,0.12);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 34px; line-height: 1.1; flex-shrink: 0;
+    }
+    .outfit-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .outfit-tag {
+      background: rgba(255,255,255,0.18); padding: 8px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 500;
+    }
+
+    /* Почасовой скролл */
+    .hourly-scroll {
+      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none;
+    }
+    .hourly-scroll::-webkit-scrollbar { display: none; }
+    .hour-item {
+      min-width: 68px; background: rgba(0,0,0,0.16); border-radius: 14px;
+      padding: 10px 8px; text-align: center; flex-shrink: 0;
+    }
+    .hour-time { font-size: 12px; color: var(--text-muted); }
+    .hour-icon { font-size: 22px; margin: 6px 0; }
+    .hour-temp { font-size: 15px; font-weight: 700; }
+
+    /* Карта */
+    #radar-map { width: 100%; height: 340px; border-radius: 16px; z-index: 1; }
+    .layer-btns { display: flex; gap: 8px; margin-bottom: 10px; }
+    .layer-btn {
+      flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--card-border);
+      background: rgba(0,0,0,0.2); color: #fff; font-size: 12px; cursor: pointer;
+    }
+    .layer-btn.active { background: #fff; color: #1e3c72; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <div class="search-bar">
+    <input type="text" id="cityInput" placeholder="Введи город (например, Москва)..." />
+    <button onclick="searchCity()">Найти</button>
+  </div>
+
+  <!-- ВКЛАДКА 1: ПОГОДА И ГРАФИК -->
+  <div id="tab-weather" class="tab-content active">
+    <div class="card hero">
+      <div class="city-title" id="cityName">Загрузка...</div>
+      <div class="temp-big" id="tempBig">--°</div>
+      <div class="desc-text" id="weatherDesc">Определяем погоду</div>
+      <div class="metrics">
+        <div class="metric-box"><div class="metric-lbl">Ощущается</div><div class="metric-val" id="feelsLike">--°</div></div>
+        <div class="metric-box"><div class="metric-lbl">Ветер</div><div class="metric-val" id="windSpeed">-- м/с</div></div>
+        <div class="metric-box"><div class="metric-lbl">Давление</div><div class="metric-val" id="pressureVal">-- мм</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 14px; font-weight: 600; margin-bottom: 10px;">🕒 Почасовой прогноз (24 часа)</div>
+      <div class="hourly-scroll" id="hourlyList"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-size: 14px; font-weight: 600; margin-bottom: 10px;">📈 График температуры</div>
+      <canvas id="tempChart" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: ВИЗУАЛЬНЫЙ ГАРДЕРОБ -->
+  <div id="tab-wardrobe" class="tab-content">
+    <div class="card">
+      <div style="font-size: 16px; font-weight: 700; margin-bottom: 12px;">🧥 Умный гардероб на сейчас</div>
+      <div class="wardrobe-visual">
+        <div class="avatar-box" id="avatarEmoji">🧥<br>👖</div>
+        <div>
+          <div style="font-size: 15px; font-weight: 600;" id="wardrobeTitle">Подбираем образ...</div>
+          <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;" id="wardrobeAdvice"></div>
+        </div>
+      </div>
+      <div style="font-size: 13px; font-weight: 600; color: var(--text-muted);">Рекомендуемый набор вещей:</div>
+      <div class="outfit-list" id="outfitTags"></div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: КАРТА ОСАДКОВ -->
+  <div id="tab-radar" class="tab-content">
+    <div class="card">
+      <div style="font-size: 15px; font-weight: 700; margin-bottom: 10px;">🌧 Метеорадар и облачность</div>
+      <div class="layer-btns">
+        <button class="layer-btn active" onclick="setWeatherLayer('precipitation_new', this)">☔️ Осадки</button>
+        <button class="layer-btn" onclick="setWeatherLayer('clouds_new', this)">☁️ Облака</button>
+        <button class="layer-btn" onclick="setWeatherLayer('temp_new', this)">🌡 Температура</button>
+      </div>
+      <div id="radar-map"></div>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('weather', this)">🌤 Прогноз</button>
+    <button class="tab-btn" onclick="switchTab('wardrobe', this)">🧥 Гардероб</button>
+    <button class="tab-btn" onclick="switchTab('radar', this)">🗺 Радар</button>
+  </div>
+
+<script>
+  const API_KEY = "20ccf7da7fd4dcc99e73582b4e2f5f2a";
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+
+  let currentLat = 55.7558;
+  let currentLon = 37.6173;
+  let chartInstance = null;
+  let map = null;
+  let weatherTileLayer = null;
+  let currentLayerType = 'precipitation_new';
+
+  // Читаем город из ссылки, если бот передал ?city=...
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialCity = urlParams.get('city') || localStorage.getItem('saved_city') || 'Москва';
+
+  function getEmoji(id) {
+    if (id >= 200 && id < 300) return '⛈';
+    if (id >= 300 && id < 600) return '🌧';
+    if (id >= 600 && id < 700) return '❄️';
+    if (id >= 700 && id < 800) return '🌫';
+    if (id === 800) return '☀️';
+    return '⛅️';
+  }
+
+  function updateBackground(temp, id) {
+    let grad = 'linear-gradient(160deg, #1e3c72 0%, #2a5298 100%)';
+    if (id >= 200 && id < 600) grad = 'linear-gradient(160deg, #2c3e50 0%, #4ca1af 100%)';
+    else if (temp <= -5) grad = 'linear-gradient(160deg, #0f2027 0%, #203a43 50%, #2c5364 100%)';
+    else if (temp >= 20) grad = 'linear-gradient(160deg, #f12711 0%, #f5af19 100%)';
+    document.documentElement.style.setProperty('--bg-grad', grad);
+  }
+
+  function updateWardrobe(temp, wind, desc) {
+    const d = desc.toLowerCase();
+    let avatar = '🧥<br>👖', title = 'Демисезонный образ', advice = '', tags = [];
+
+    if (temp <= -15) {
+      avatar = '🧣<br>🥾'; title = 'Арктическая защита';
+      advice = 'На улице сильный мороз. Одевайтесь максимально тепло и многослойно.';
+      tags = ['🧥 Тёплый пуховик', '🧶 Шерстяная шапка', '🧣 Шарф', '🧤 Варежки', '🥾 Зимние ботинки', '🧦 Термобельё'];
+    } else if (temp <= -3) {
+      avatar = '🧥<br>🧣'; title = 'Зимний комплект';
+      advice = 'Морозно. Подойдёт зимняя куртка, шапка и тёплая обувь.';
+      tags = ['🧥 Зимняя куртка', '🧢 Тёплая шапка', '🧤 Перчатки', '👖 Утеплённые джинсы', '🥾 Зимняя обувь'];
+    } else if (temp <= 8) {
+      avatar = '🧥<br>👟'; title = 'Прохладная погода';
+      advice = 'Свежо, лучше накинуть пальто, парку или куртку с худи.';
+      tags = ['🧥 Демисезонная куртка', '👕 Худи или свитер', '👖 Джинсы', '👟 Кроссовки / ботинки'];
+    } else if (temp <= 18) {
+      avatar = '👕<br>👖'; title = 'Лёгкий городской стиль';
+      advice = 'Комфортно, но при ветре пригодится ветровка или толстовка.';
+      tags = ['🧥 Ветровка или кофта', '👕 Футболка', '👖 Брюки / джинсы', '👟 Кеды'];
+    } else {
+      avatar = '🩳<br>🕶'; title = 'Летний образ';
+      advice = 'На улице тепло и солнечно — выбирайте лёгкую дышащую одежду.';
+      tags = ['👕 Футболка / рубашка', '🩳 Шорты / лёгкие брюки', '🕶 Солнечные очки', '🧢 Кепка'];
+    }
+
+    if (d.includes('дождь') || d.includes('ливень') || d.includes('морось')) {
+      tags.unshift('☔️ Зонт обязателен!', '🥾 Непромокаемая обувь');
+    }
+    if (wind >= 8) {
+      tags.push('💨 Ветрозащита / капюшон');
+    }
+
+    document.getElementById('avatarEmoji').innerHTML = avatar;
+    document.getElementById('wardrobeTitle').innerText = title;
+    document.getElementById('wardrobeAdvice').innerText = advice;
+    document.getElementById('outfitTags').innerHTML = tags.map(t => `<div class="outfit-tag">${t}</div>`).join('');
+  }
+
+  async function loadWeather(city) {
+    try {
+      const resToday = await fetch(`https://openweathermap.org{encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=ru`);
+      const data = await resToday.json();
+      if (data.cod !== 200) { alert('Город не найден!'); return; }
+
+      localStorage.setItem('saved_city', data.name);
+      currentLat = data.coord.lat;
+      currentLon = data.coord.lon;
+
+      const temp = Math.round(data.main.temp);
+      const wInfo = data.weather.at(0);
+      document.getElementById('cityName').innerText = data.name;
+      document.getElementById('tempBig').innerText = `${temp}°`;
+      document.getElementById('weatherDesc').innerText = wInfo.description;
+      document.getElementById('feelsLike').innerText = `${Math.round(data.main.feels_like)}°`;
+      document.getElementById('windSpeed').innerText = `${data.wind.speed} м/с`;
+      document.getElementById('pressureVal').innerText = `${Math.round(data.main.pressure * 0.75006)} мм`;
+
+      updateBackground(temp, wInfo.id);
+      updateWardrobe(temp, data.wind.speed, wInfo.description);
+
+      const resFore = await fetch(`https://openweathermap.org{encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=ru`);
+      const fData = await resFore.json();
+      const next8 = fData.list.slice(0, 8);
+
+      document.getElementById('hourlyList').innerHTML = next8.map(item => {
+        const time = item.dt_txt.split(' ').at(1).slice(0, 5);
+        return `<div class="hour-item">
+          <div class="hour-time">${time}</div>
+          <div class="hour-icon">${getEmoji(item.weather.at(0).id)}</div>
+          <div class="hour-temp">${Math.round(item.main.temp)}°</div>
+        </div>`;
+      }).join('');
+
+      renderChart(next8);
+      if (map) { map.setView([currentLat, currentLon], 9); }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function renderChart(items) {
+    const ctx = document.getElementById('tempChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: items.map(i => i.dt_txt.split(' ').at(1).slice(0, 5)),
+        datasets: [{
+          label: '°C',
+          data: items.map(i => Math.round(i.main.temp)),
+          borderColor: '#ffffff',
+          backgroundColor: 'rgba(255, 255, 255, 0.2)',
+          borderWidth: 3,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#ffffff'
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: 'rgba(255,255,255,0.8)' }, grid: { display: false } },
+          y: { ticks: { color: 'rgba(255,255,255,0.8)' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+        }
+      }
+    });
+  }
+
+  function initMap() {
+    if (map) return;
+    map = L.map('radar-map').setView([currentLat, currentLon], 9);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    setWeatherLayer(currentLayerType);
+  }
+
+  function setWeatherLayer(layerName, btnEl) {
+    currentLayerType = layerName;
+    if (btnEl) {
+      document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+    }
+    if (!map) return;
+    if (weatherTileLayer) map.removeLayer(weatherTileLayer);
+    weatherTileLayer = L.tileLayer(`https://openweathermap.org{layerName}/{z}/{x}/{y}.png?appid=${API_KEY}`, {
+      opacity: 0.75
+    }).addTo(map);
+  }
+
+  function switchTab(tabName, btn) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    btn.classList.add('active');
+    if (tabName === 'radar') {
+      setTimeout(() => { initMap(); map.invalidateSize(); }, 100);
+    }
+  }
+
+  function searchCity() {
+    const val = document.getElementById('cityInput').value.trim();
+    if (val) loadWeather(val);
+  }
+
+  loadWeather(initialCity);
+</script>
+</body>
+</html>
+
