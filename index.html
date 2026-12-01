@@ -274,8 +274,9 @@
 
       renderSvgChart(next7);
     } catch (e) {
-      document.getElementById('cityName').innerText = 'Нет связи';
-      document.getElementById('weatherDesc').innerText = 'Проверьте интернет или VPN';
+      document.getElementById('cityName').innerText = 'Ошибка';
+      document.getElementById('weatherDesc').innerText = e.message;
+      console.error(e);
     }
   }
 
