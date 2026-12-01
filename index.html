@@ -258,7 +258,7 @@
 
       updateWardrobe(temp, data.wind.speed, wInfo.description);
 
-      const urlFore = `https://api.openweathermap.org/data/2.5/weather?q={city}&appid={API_KEY}&units=metric&lang=ru`;
+      const urlFore = "https://openweathermap.org" + encodeURIComponent(city) + "&appid=" + API_KEY + "&units=metric&lang=ru";
       const resFore = await fetch(urlFore);
       const fData = await resFore.json();
       const next7 = fData.list.slice(0, 7);
