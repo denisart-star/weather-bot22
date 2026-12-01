@@ -233,7 +233,7 @@
   async function loadWeather(city) {
     document.getElementById('cityName').innerText = 'Загрузка...';
     try {
-      const urlToday = `https://openweathermap.org{encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=ru`;
+      const urlToday = `https://api.openweathermap.org/data/2.5/weather?q={city}&appid={WEATHER_API_KEY}&units=metric&lang=ru`;
       const resToday = await fetch(urlToday);
       const data = await resToday.json();
 
@@ -258,7 +258,7 @@
 
       updateWardrobe(temp, data.wind.speed, wInfo.description);
 
-      const urlFore = "https://openweathermap.org/data/2.5/weather?q={city}&appid={WEATHER_API_KEY}&units=metric&lang=ru";
+      const urlFore = `https://api.openweathermap.org/data/2.5/weather?q={city}&appid={WEATHER_API_KEY}&units=metric&lang=ru`;
       const resFore = await fetch(urlFore);
       const fData = await resFore.json();
       const next7 = fData.list.slice(0, 7);
