@@ -76,7 +76,7 @@
     async function load(city) {
       document.getElementById('cName').innerText = 'Загрузка...';
       try {
-        const r = await fetch("https://openweathermap.org" + encodeURIComponent(city) + "&appid=" + KEY + "&units=metric&lang=ru");
+        const r = await fetch("https://api.openweathermap.org" + encodeURIComponent(city) + "&appid=" + KEY + "&units=metric&lang=ru");
         const d = await r.json();
         if (d.cod !== 200) {
           document.getElementById('cName').innerText = 'Ошибка API';
