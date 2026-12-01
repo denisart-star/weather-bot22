@@ -256,7 +256,6 @@
       document.getElementById('windSpeed').innerText = `${data.wind.speed} м/с`;
       document.getElementById('pressureVal').innerText = `${Math.round(data.main.pressure * 0.75006)} мм`;
 
-      updateBackground(temp, wInfo.id);
       updateWardrobe(temp, data.wind.speed, wInfo.description);
 
       const urlFore = `https://openweathermap.org{encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=ru`;
